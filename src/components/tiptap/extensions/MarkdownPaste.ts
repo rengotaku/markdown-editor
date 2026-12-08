@@ -26,6 +26,21 @@ function isCodeEditorHtml(html: string): boolean {
 }
 
 /**
+ * True when VS Code says the copied text is in a language other than Markdown
+ * (it puts `{"mode": "python", ...}` under `vscode-editor-data`). Browsers that
+ * don't expose that type (Safari) return "" and this is false.
+ */
+function isNonMarkdownVscodeCopy(data: string | undefined): boolean {
+  if (!data) return false;
+  try {
+    const mode = (JSON.parse(data) as { mode?: unknown }).mode;
+    return typeof mode === "string" && mode !== "markdown";
+  } catch {
+    return false;
+  }
+}
+
+/**
  * When the clipboard carries both text/html and text/plain and either the
  * plain-text content contains markdown code fences or the HTML is only a code
  * editor's rendering (see isCodeEditorHtml), ProseMirror would otherwise use the
@@ -56,6 +71,13 @@ export const MarkdownPaste = Extension.create({
             // Inside a code block ProseMirror already inserts the plain text
             // as is; re-parsing it as Markdown would drop `**`, `#` and the like.
             if (view.state.selection.$from.parent.type.spec.code) return false;
+            // VS Code said the copy is code in another language: tiptap's
+            // CodeBlock paste handler turns it into a code block of that language.
+            if (
+              isNonMarkdownVscodeCopy(event.clipboardData?.getData("vscode-editor-data"))
+            ) {
+              return false;
+            }
             if (!CODE_FENCE_RE.test(text) && !isCodeEditorHtml(html)) {
               return false;
             }
