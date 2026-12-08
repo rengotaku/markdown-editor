@@ -19,7 +19,7 @@ function isCodeEditorHtml(html: string): boolean {
   if (body.children.length !== 1) return false;
   const root = body.firstElementChild as HTMLElement;
   if (root.tagName !== "DIV") return false;
-  if (!/white-space:\s*pre/.test(root.getAttribute("style") ?? "")) return false;
+  if (root.style.whiteSpace !== "pre") return false;
   return Array.from(root.querySelectorAll("*")).every((el) =>
     PRESENTATIONAL_TAGS.has(el.tagName)
   );
@@ -53,6 +53,9 @@ export const MarkdownPaste = Extension.create({
             // Only intercept when both formats are present and either the plain
             // text contains a code fence line or the HTML carries no structure.
             if (!text || !html) return false;
+            // Inside a code block ProseMirror already inserts the plain text
+            // as is; re-parsing it as Markdown would drop `**`, `#` and the like.
+            if (view.state.selection.$from.parent.type.spec.code) return false;
             if (!CODE_FENCE_RE.test(text) && !isCodeEditorHtml(html)) {
               return false;
             }
@@ -77,6 +80,10 @@ export const MarkdownPaste = Extension.create({
               preserveWhitespace: true,
               context: view.state.selection.$from,
             });
+
+            // Nothing parsed (e.g. only spaces): let ProseMirror paste the text
+            // rather than deleting the selection.
+            if (slice.size === 0) return false;
 
             view.dispatch(view.state.tr.replaceSelection(slice));
             return true;

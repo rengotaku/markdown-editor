@@ -81,4 +81,23 @@ describe("MarkdownPaste", () => {
     const html = '<div style="white-space: pre;"><h1>見出し</h1></div>';
     expect(paste(ed, html, "見出し")).toBe(false);
   });
+
+  it("leaves a white-space: pre-wrap div to ProseMirror", () => {
+    const ed = createEditor();
+    const html = '<div style="white-space: pre-wrap;"><span>**x**</span></div>';
+    expect(paste(ed, html, "**x**")).toBe(false);
+  });
+
+  it("leaves pastes inside a code block to ProseMirror", () => {
+    const ed = createEditor();
+    ed.commands.setContent("```\nbefore\n```");
+    ed.commands.setTextSelection(2);
+    expect(ed.state.selection.$from.parent.type.name).toBe("codeBlock");
+    expect(paste(ed, vscodeHtml("**literal**"), "**literal**")).toBe(false);
+  });
+
+  it("leaves a paste that parses to nothing to ProseMirror", () => {
+    const ed = createEditor();
+    expect(paste(ed, vscodeHtml("   "), "   ")).toBe(false);
+  });
 });
